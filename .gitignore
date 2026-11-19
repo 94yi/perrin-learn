@@ -27,6 +27,7 @@ chatgpt-credentials.json*
 github-copilot-credentials.json*
 xai-credentials.json*
 codex-profile/
+material-sources-credentials.json*
 
 # dev-fresh launcher scratch (fresh-user sim): disposable per launch
 .fresh-data/

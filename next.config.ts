@@ -57,6 +57,7 @@ const nextConfig: NextConfig = {
 			"github-copilot-credentials.json*",
 			"xai-credentials.json*",
 			"**/codex-profile/**/*",
+			"material-sources-credentials.json*",
 			".env*",
 		],
 	},
