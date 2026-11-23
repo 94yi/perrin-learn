@@ -54,11 +54,13 @@ const askInput = {
 async function mount(
 	layoutRequest: QuestionLayoutRequest | null, layouts: (QuestionLayout | null)[], toolCallId = "q1",
 	kind: { toolName: "quiz" | "ask_user_question"; input: QuizToolInput | AskToolInput } = { toolName: "quiz", input },
+	selected = true,
 ) {
 	const host = document.createElement("div"); document.body.append(host);
 	const root = createRoot(host);
 	const render = (req: QuestionLayoutRequest | null) => act(async () => root.render(
 		<QuestionDock toolName={kind.toolName} toolCallId={toolCallId} input={kind.input} expanded onExpand={() => {}} onSubmit={() => {}}
+			initialDraft={selected && kind.toolName === "quiz" ? { selection: { selected: new Set([0]), dontKnow: false, otherSelected: false }, thinking: "", other: "", text: "", confidenceIndex: 3 } : undefined}
 			dictationClaim={false} layoutRequest={req} onLayout={(l) => layouts.push(l)} />,
 	));
 	await render(layoutRequest);
@@ -383,4 +385,18 @@ test("the trigger measures the stacked card's own box model; columns use theirs"
 		assert.ok(probe.answer!.textContent!.includes("O"));
 		assert.equal(probe.stacked.textContent, "", "the clones moved, not copied");
 	} finally { probe.dispose(); root.remove(); }
+});
+
+// Preserve the restored choice-first flow without dropping adaptive layouts.
+test("confidence is absent until a choice, then stays in the adaptive answer column", async () => {
+ const { host, root, render } = await mount(request, [], "q-choice-first", { toolName: "quiz", input }, false);
+ try {
+  assert.equal(host.querySelector('[data-testid="confidence-slider"]'), null);
+  await act(async () => host.querySelector<HTMLButtonElement>('[role="radio"]')!.click());
+  const slider = host.querySelector('[data-testid="confidence-slider"]');
+  assert.ok(slider);
+  assert.equal(slider.getAttribute("aria-label"), "How sure are you?");
+  await render({ ...request, available: 700 });
+  assert.equal(host.querySelector('[data-testid="confidence-slider"]'), slider);
+ } finally { await act(async () => root.unmount()); host.remove(); }
 });

@@ -56,6 +56,8 @@ const nextConfig: NextConfig = {
 			"chatgpt-credentials.json*",
 			"github-copilot-credentials.json*",
 			"xai-credentials.json*",
+			"**/codex-profile/**/*",
+			"material-sources-credentials.json*",
 			".env*",
 		],
 	},
@@ -75,6 +77,8 @@ const nextConfig: NextConfig = {
 			// The standalone trace omitted this entire runtime-imported directory
 			// in 0.3.0, so importing puppeteer-core failed before browser startup.
 			"node_modules/@puppeteer/browsers/lib/browser-data/**/*.js",
+			"node_modules/shiki/**/*",
+			"node_modules/@shikijs/**/*",
 			"node_modules/pdfjs-dist/legacy/**/*",
 			"node_modules/pdfjs-dist/standard_fonts/**/*",
 			// Wave E (2026-10-10): pdf_render paints via @napi-rs/canvas — its

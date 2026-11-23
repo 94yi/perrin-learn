@@ -75,7 +75,7 @@ const OTHER_PLACEHOLDER = "Type your own answer…";
 // question-layout.ts) centers the slider between the last option (whose
 // list ends in 8px) and whatever follows — 8+6 above, 14 below (owner).
 const QC_CONFIDENCE_ROW = "flex items-center gap-3";
-const QC_CONFIDENCE_LABEL = "shrink-0 text-xs font-medium uppercase tracking-wide";
+const QC_CONFIDENCE_LABEL = "shrink-0 text-xs font-medium";
 const QC_CONFIDENCE_TRACK = "relative h-4 min-w-0 flex-1";
 // Balanced gaps (owner): the rail is inset 8px in its track on both ends,
 // so label→rail is the 12px flex gap + 8px. The slot fits "100%" exactly,
@@ -121,7 +121,7 @@ export function questionCardStandIn(doc: Document, c: QuestionCardContent): { qu
 	};
 	const contents = (live: HTMLElement) => [...live.childNodes].map((n) => (n instanceof HTMLElement ? cloneWithImageSizes(n) : n.cloneNode(true)));
 	const question = el("div", "",
-		el("div", QC_LABEL, c.label + (c.multiSelect ? " · select all that apply" : "")),
+		el("div", QC_LABEL, c.label + (c.multiSelect ? " (select all that apply)" : "")),
 		el("div", QC_QUESTION, ...contents(c.question)),
 	);
 	if (c.context) question.append(el("div", QC_CONTEXT, ...contents(c.context)));
@@ -144,7 +144,7 @@ export function questionCardStandIn(doc: Document, c: QuestionCardContent): { qu
 	const confidence = c.kind === "quiz"
 		? el("div", CONFIDENCE_ROW_PAD,
 			el("div", QC_CONFIDENCE_ROW,
-				el("span", QC_CONFIDENCE_LABEL, "Confidence"),
+				el("span", QC_CONFIDENCE_LABEL, "How sure are you?"),
 				el("div", QC_CONFIDENCE_TRACK),
 				el("span", QC_CONFIDENCE_VALUE, "50%")))
 		: null;
@@ -510,6 +510,7 @@ function QuestionDockForm({
 	);
 
 	const toggle = (idx: number) => setSel(toggleOption(selectMode, sel, idx));
+	const showConfidence = kind === "quiz" && !sel.dontKnow && sel.selected.size > 0;
 
 	const nativeCanSubmit =
 		qd.mode === "text"
@@ -697,9 +698,8 @@ function QuestionDockForm({
 			} else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
 				// Global confidence cycling (owner, UI round 2026-10-01): the
 				// SAME pattern as ↑/↓ over the rows — works wherever focus
-				// sits, no click-in, no focus ring. Dead on "I don't know"
-				// (the slider grays out and nothing is sent).
-				if (kind !== "quiz" || sel.dontKnow) return;
+				// sits, but only while the confidence control is visible.
+				if (!showConfidence) return;
 				e.preventDefault();
 				setConfIdx((i) =>
 					Math.min(
@@ -806,7 +806,7 @@ function QuestionDockForm({
 		layout): right under the options, scrolling with them and sharing
 		their padding — in the stacked question area, or in the answer
 		column's scroller (owner: the same in both arrangements). */
-	const confidenceRow = kind === "quiz" ? (
+	const confidenceRow = showConfidence ? (
 			<div ref={confidenceRef} data-question-confidence="" className={CONFIDENCE_ROW_PAD}>
 				<div className={QC_CONFIDENCE_ROW}>
 					<span
@@ -815,7 +815,7 @@ function QuestionDockForm({
 							sel.dontKnow ? "text-muted-foreground/50" : "text-muted-foreground",
 						)}
 					>
-						Confidence
+						How sure are you?
 					</span>
 					<div
 						className={cn(QC_CONFIDENCE_TRACK, sel.dontKnow && "opacity-40")}
@@ -844,7 +844,7 @@ function QuestionDockForm({
 							step={1}
 							value={CONFIDENCE_STOPS[confIdx]}
 							disabled={sel.dontKnow}
-							aria-label="Confidence — the probability your selected answer is correct"
+							aria-label="How sure are you?"
 							aria-valuetext={`${CONFIDENCE_STOPS[confIdx]} percent`}
 							title="The probability your selected answer is correct — 50% is a coin flip. Adjust with ←/→."
 							data-testid="confidence-slider"
@@ -895,7 +895,7 @@ function QuestionDockForm({
 		<div ref={questionPartRef} data-question-part="">
 			<div className={QC_LABEL}>
 				{questionCardLabel(toolName, kind, qd.questionType)}
-				{qd.mode === "multi-select" && " · select all that apply"}
+				{qd.mode === "multi-select" && " (select all that apply)"}
 			</div>
 			<div className={QC_QUESTION}>
 				<ToolContentResponse>{qd.question}</ToolContentResponse>
@@ -1114,7 +1114,7 @@ function QuestionDockForm({
 			    is for dumping, soon dictated; the button submits); text mode
 			    keeps "Your answer" with Enter-to-submit. */}
 			<form
-				className="border-t border-border/60 p-1.5"
+				className="px-4 pt-2 pb-4"
 				onSubmit={(e) => {
 					e.preventDefault();
 					submit();
@@ -1195,7 +1195,7 @@ function QuestionDockForm({
 					)}
 					<div className="flex items-center justify-between gap-2 p-1">
 						<span aria-hidden className="pl-1.5 text-xs text-muted-foreground">
-								{compactionRunning ? "compacting session…" : "↵ submits · ⇧↵ newline"}
+								{compactionRunning ? "compacting session…" : "↵ submit; ⇧↵ newline"}
 						</span>
 						<Button
 							type="submit"

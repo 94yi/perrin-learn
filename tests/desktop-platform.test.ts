@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 import { describe, it } from "node:test";
@@ -97,7 +97,7 @@ describe("desktop appearance boot and IPC", () => {
 		class FakeWindow {
 			static getAllWindows() { return windows; }
 			static fromWebContents(sender: unknown) { return windows.find(win => win.webContents === sender); }
-			webContents = { on() {}, setWindowOpenHandler() {}, mainFrame: { url: origin } };
+			webContents = { on() {}, setWindowOpenHandler() {}, getZoomFactor() { return 1; }, mainFrame: { url: origin } };
 			background: string | undefined;
 			overlay: unknown;
 			constructor(readonly options: { backgroundColor: string; titleBarOverlay: unknown }) { windows.push(this); }
@@ -130,11 +130,11 @@ describe("desktop appearance boot and IPC", () => {
 		};
 		runInNewContext(mainSource, context, { filename: mainFile });
 		await runInNewContext("main()", context);
-		assert.equal(bootDirectory, "/fixture/server-data");
+		assert.equal(bootDirectory, resolve("/fixture/server-data"));
 		assert.equal(nativeTheme.themeSource, "light");
 		const win = windows[0]!;
 		assert.equal(win.options.backgroundColor, "#faf9f5");
-		assert.deepEqual(JSON.parse(JSON.stringify(win.options.titleBarOverlay)), { color: "#faf9f5", symbolColor: "#1a1a1a" });
+		assert.deepEqual(JSON.parse(JSON.stringify(win.options.titleBarOverlay)), { color: "#faf9f5", symbolColor: "#1a1a1a", height: 59 });
 		const report = handlers.get("lh:appearance")!;
 		const next = { mode: "dark", background: "#101010" };
 		report({ sender: win.webContents, senderFrame: { url: origin } }, next);
@@ -146,7 +146,7 @@ describe("desktop appearance boot and IPC", () => {
 		report({ sender: win.webContents, senderFrame: win.webContents.mainFrame }, next);
 		assert.equal(win.background, "#101010");
 		assert.equal(nativeTheme.themeSource, "system");
-		assert.deepEqual(win.overlay, { color: "#101010", symbolColor: "#e5e5e5" });
+		assert.deepEqual(win.overlay, { color: "#101010", symbolColor: "#e5e5e5", height: 59 });
 	});
 });
 
@@ -160,11 +160,11 @@ describe("desktop window chrome", () => {
 	});
 
 	for (const platform of ["win32", "linux"]) {
-		it(`${platform} uses native-height right-side controls with an Alt-accessible menu`, () => {
+		it(`${platform} aligns native controls to the restored header with an Alt-accessible menu`, () => {
 			const options = windowOptions(platform);
 			assert.equal(options.titleBarStyle, "hidden");
-			assert.deepEqual(options.titleBarOverlay, { color: "#141414", symbolColor: "#e5e5e5" });
-			assert.equal(Object.hasOwn(options.titleBarOverlay, "height"), false, "omit height so the OS selects its native default");
+			assert.deepEqual(options.titleBarOverlay, { color: "#141414", symbolColor: "#e5e5e5", height: 59 });
+			assert.equal(options.titleBarOverlay.height, 59, "leave the restored 60px header bottom border uncovered");
 			assert.equal(options.trafficLightPosition, undefined);
 			assert.equal(options.autoHideMenuBar, true);
 			assert.equal(options.webPreferences.contextIsolation, true);
@@ -177,7 +177,7 @@ describe("desktop window chrome", () => {
 		const dark = windowOptions("win32");
 		assert.equal(dark.backgroundColor, "#141414");
 		const light = windowOptions("win32", {}, { mode: "light", background: "#faf4ed" });
-		assert.deepEqual(light.titleBarOverlay, { color: "#faf4ed", symbolColor: "#1a1a1a" });
+		assert.deepEqual(light.titleBarOverlay, { color: "#faf4ed", symbolColor: "#1a1a1a", height: 59 });
 		assert.equal(light.backgroundColor, "#faf4ed");
 		assert.equal(windowOptions("darwin", {}, { mode: "light" }).backgroundColor, "#f5f5f3");
 	});

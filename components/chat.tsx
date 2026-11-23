@@ -14,6 +14,8 @@ import { activeProblemOccurrenceOf, buildAnswer, toClientQuestion, type PluginSu
 import { validatePluginBuiltinSubmissionAnswer } from "@/src/core";
 import { visibleQueuedSteers } from "@/components/session-core";
 import { SetupDialog } from "@/components/setup-dialog";
+import { AnswerReviewActions, useReviewAcknowledgement } from "@/components/answer-review";
+import { answerReviewOf } from "@/src/core";
 import { Hint } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
 import { useModelSetup, selectedModelUnavailable, openModelPicker, ZeroKeysPill } from "@/components/setup-cta";
@@ -109,7 +111,6 @@ import {
 	CompactionMomentDivider,
 	type CompactionDividerData,
 } from "@/components/compaction-divider";
-import { CoverageRing } from "@/components/extraction-coverage";
 import { Button } from "@/components/ui/button";
 import {
 	activeProblemOf,
@@ -590,6 +591,8 @@ export function Chat({
 
 	const localStream = status === "submitted" || status === "streaming";
 	const busy = localStream || turnInFlight || reconciliation !== "ready";
+	const review = useMemo(() => answerReviewOf(canonicalMessages), [canonicalMessages]);
+	const [reviewedAnswer, acknowledgeReview] = useReviewAcknowledgement(chatId);
 	const busyRef = useRef(busy);
 	busyRef.current = busy;
 	// The attach handoff (stream-reattach wave): the moment a resumed
@@ -1033,9 +1036,10 @@ export function Chat({
 			toggle: () => recording.toggleFor({ id: destinationId, append: (text) => sideThread.saveDraft(id, joinDictation(sideThread.draftFor(id), text), true) }),
 			finish: () => recording.finishFor(destinationId) };
 	};
-	const renderSideEntry = (sourceMessageId?: string) => {
+	const renderSideEntry = (sourceMessageId?: string, suppressEmpty = false) => {
 		if (!sourceMessageId) return null;
 		const hasHistory = sideThread.threads.some((thread) => thread.anchor.messageId === sourceMessageId && thread.messages.length > 0);
+		if (suppressEmpty && !hasHistory) return null;
 		return <div className="mt-1 flex justify-end">
 			<Button type="button" variant="ghost" size="icon-xs" data-testid="side-conversation-button" data-side-segment-id={sourceMessageId}
 				data-has-history={hasHistory} aria-label={hasHistory ? "Open side conversation" : "Ask a side question"}
@@ -1107,6 +1111,7 @@ export function Chat({
 	// server's registry mutex is the structural gate; this is the
 	// affordance).
 	const [compacting, setCompacting] = useState(initiallyCompacting);
+	const reviewing = !!review && reviewedAnswer !== review.answerId && !busy && !compacting && !error;
 	submissionLive.current.ready = !compacting && reconciliation === "ready";
 	// A failed model response (issue #110): Retry keeps the saved input
 	// and completed work, without another learner message. Offered from
@@ -1245,9 +1250,6 @@ export function Chat({
 	// (invisible, clickable) button in the bottom-right whenever a question
 	// was pending with no plan yet (owner report, UI round 2026-10-01).
 	const hasPlan = useMemo(() => planExists(messages), [messages]);
-	// The coverage ring's refresh chain (extraction-UX redesign): bumped at
-	// turn settle — the moment this session's uncovered mass changes.
-	const [coverageTick, setCoverageTick] = useState(0);
 	// The mermaid focus (chrome-melt wave, 2026-09-19): md-blocks' expand
 	// button registers the chart source here; the overlay (and the plan
 	// popup) mount INSIDE the session-area div — both are session-scoped, so
@@ -1334,9 +1336,6 @@ export function Chat({
 		// immediate: turns-only refetch — the stats bar updates even while
 		// the server's persist/endTurn lags the client by milliseconds
 		void syncTurns();
-		// The coverage ring re-reads at turn settle too (extraction-UX
-		// redesign, 2026-09-24); the ring's own running-poll handles runs.
-		setCoverageTick((t) => t + 1);
 		// CANONIZATION (fix B, the duplicate-previous-message bug, 2026-10-02):
 		// turn-settled for OUR OWN turn arrives while the stream is still open
 		// (endTurn emits from onFinish before the response terminates, so the
@@ -1607,6 +1606,16 @@ export function Chat({
 
 	usePluginShortcutPage(`/chat/${encodeURIComponent(chatId)}`, captureActionContext);
 
+	const reviewActions = reviewing && review ? <AnswerReviewActions
+						onClarify={() => { openSideThread({ sourceMessageId: review.sourceMessageId, questionCallId: review.questionCallId, learningMode: "clarify", anchor: { kind: "composer" } }); sideThread.expand(); }}
+						onFeynman={() => { openSideThread({ sourceMessageId: review.sourceMessageId, questionCallId: review.questionCallId, learningMode: "feynman", anchor: { kind: "composer" } }); sideThread.expand(); }}
+						onContinue={() => {
+							void closeSideThread();
+							if (pending || pendingPlugin || activeProblem) acknowledgeReview(review.answerId);
+							else void send({ type: "text", text: "Continue to the next question." }).then(accepted => { if (accepted) acknowledgeReview(review.answerId); });
+						}}
+					/> : undefined;
+
 	return (
 		<ChatActionsContext.Provider
 			value={{
@@ -1680,7 +1689,7 @@ export function Chat({
 								data-plugin-chrome-title
 								aria-label="Session title"
 								title="Rename this session"
-								className="lh-no-drag min-w-[8ch] max-w-[70%] shrink-0 bg-transparent font-title text-3xl tracking-tight caret-current outline-none [field-sizing:content]"
+								className="lh-no-drag min-w-0 max-w-[70%] shrink h-11 bg-transparent font-ui text-xl font-semibold leading-7 caret-current outline-none [field-sizing:content]"
 							/>
 							{/* flex-1 spacer during rename too, so the chips stay at
 							    the right edge; clicks here commit via the header
@@ -1702,7 +1711,8 @@ export function Chat({
 								setRenaming(true);
 							}}
 							data-plugin-chrome-title
-							className="lh-no-drag -mx-1.5 min-w-4 shrink cursor-text truncate rounded-md px-1.5 text-left font-title text-3xl tracking-tight transition-colors hover:bg-accent"
+							title={titleText}
+							className="lh-no-drag -mx-1.5 min-w-0 max-w-[70%] shrink h-11 cursor-text truncate rounded-md px-1.5 text-left font-ui text-xl font-semibold leading-7 transition-colors hover:bg-accent"
 						>
 							{titleText}
 							</button>
@@ -1731,14 +1741,17 @@ export function Chat({
 						</button>
 </Hint>
 					)}
-					{/* The extraction ring (owner-locked redesign, 2026-09-24): fills
-					    with uncovered vs the chunk threshold, pulses while a run is in
-					    flight, vanishes when the graph is off. Click → the exact
-					    numbers. Before the phase label — the chips cluster right. */}
-					{/* Practice (owner, 2026-10-04): the coverage ring hides —
-				    practice never extracts, so an ever-filling ring with no
-				    run behind it would lie. */}
-					{kind !== "practice" && <CoverageRing chatId={chatId} refreshKey={coverageTick} />}
+					{kind !== "practice" && phases.at(-1) === "probe" && (
+						<Button size="sm" variant="outline" data-testid="end-probe"
+							disabled={busy || compacting || pluginOwnsDock}
+							title={pluginOwnsDock ? "请先完成或跳过当前插件题目" : undefined}
+							onClick={() => {
+								const last = canonicalMessages.filter(m => !(m.role === "custom" && m.customType === "compaction")).at(-1);
+								if (!last || busy || compacting) return;
+								if (pending && !window.confirm("结束摸底并跳过未提交的题目？已完成的作答会保留，跳过不计错。")) return;
+								void send({ type: "end-probe", lastMessageId: last.id });
+							}}>结束摸底，开始教学</Button>
+					)}
 					{/* Practice sessions: no phase arc — a quiet Practice tag
 					    instead of the phase chip. */}
 					{kind === "practice" ? (
@@ -1763,7 +1776,7 @@ export function Chat({
 					<SessionMessageNavigation />
 					<TranscriptElementReporter onElement={setTranscriptElement} />
 					<ConversationContent className="min-h-full gap-0 p-0">
-						<div data-session-find-root="" className={`${COLUMN} flex flex-1 flex-col gap-4 pt-4`}>
+						<div data-session-find-root="" data-testid="session-column" className={`${COLUMN} flex flex-1 flex-col gap-4 pt-4`}>
 							{messages.length === 0 && !busy && (
 								<ConversationEmptyState
 									title="New session"
@@ -1984,7 +1997,7 @@ export function Chat({
 												}
 											})}
 										</MessageContent>
-										{m.role === "assistant" && renderSideEntry(sideEntries.get(m.id)?.get(m.parts.length))}
+										{m.role === "assistant" && renderSideEntry(sideEntries.get(m.id)?.get(m.parts.length), reviewing && mi === messages.length - 1)}
 									</Message>
 									)}
 								</Fragment>
@@ -2033,6 +2046,7 @@ export function Chat({
 									)}
 								</div>
 							)}
+							{reviewActions}
 						</div>
 
 						{/* The dock's reserved tail (DockOverlay reports its height):
@@ -2049,6 +2063,7 @@ export function Chat({
 				    height morph (typing, a question growing the band, the
 				    fold) and NEVER overlaps the composer. */}
 				<DockOverlay
+					review={reviewActions}
 					viewReader={inputViewReader}
 					viewTargets={surfaceTarget ? { text: textTarget()!, answer: builtinTarget, thinking: thinkingTarget(), pluginQuestion: pluginQuestionTarget(), pluginProblem: pluginProblemTarget() } : undefined}
 					pending={pending}
@@ -2391,6 +2406,7 @@ function TranscriptElementReporter({ onElement }: { onElement: (element: HTMLEle
 
 /** Host-only composition/test seam; never part of the plugin SDK. */
 export function DockOverlay({
+	review,
 	viewReader, viewTargets, unavailableOccurrence,
 	pending,
 	onPrepareBuiltin, onBuiltinPendingInput, onPrepareThinking, pendingThinkingInput, onPreparePluginQuestion, preparing, preparationStatus,
@@ -2423,6 +2439,7 @@ export function DockOverlay({
 	queuedSteers,
 }: {
 	viewReader?: SessionInputViewReader;
+	review?: React.ReactNode;
 	viewTargets?: SessionViewTargets;
 	unavailableOccurrence?: import("@/src/core").PluginSubmissionOccurrence;
 	pending: ReturnType<typeof pendingQuestionOf>;
@@ -2516,7 +2533,7 @@ export function DockOverlay({
 
 	const pendingId = pluginQuestion ? pluginQuestionOccurrenceKey(pluginQuestion.occurrence) : unreadablePlugin ? "unreadable-plugin-question" : pending?.key ?? null;
 	const readingInputRef = useRef<HTMLDivElement>(null);
-	const ownsDock = !!pending || !!pluginQuestion || unreadablePlugin || !!practice;
+	const ownsDock = !review && (!!pending || !!pluginQuestion || unreadablePlugin || !!practice);
 	const initialPendingRef = useRef(pendingId);
 	// Stable reader objects with `changed` from the start (React's development
 	// server renderer seals useRef objects, so assigning `changed` onto refs
@@ -2586,7 +2603,7 @@ export function DockOverlay({
 	const bodyRef = useRef<HTMLDivElement>(null);
 	const shellRef = useRef<HTMLDivElement>(null);
 	const contentRef = useRef<HTMLDivElement>(null);
-	const mode = pluginQuestion ? `plugin-question:${pendingId}` : unreadablePlugin ? "unreadable-plugin-question" : pending
+	const mode = review ? "review" : pluginQuestion ? `plugin-question:${pendingId}` : unreadablePlugin ? "unreadable-plugin-question" : pending
 		? `question:${pending.key}`
 		: practice
 			? `practice:${pluginPractice?.snapshot.problemId ?? practice.toolCallId}`
@@ -2663,7 +2680,7 @@ export function DockOverlay({
 	// practice and the composer keep the default 46rem. The request carries
 	// only geometry/font inputs — never typing state (#674).
 	const { appearance } = useAppearance();
-	const adaptive = appearance.adaptiveQuestions && !!pending && !pluginQuestion && !unreadablePlugin;
+	const adaptive = !review && appearance.adaptiveQuestions && !!pending && !pluginQuestion && !unreadablePlugin;
 	// Full: the card's shell may line up with the transcript's text column
 	// (dockContainerMax: block - 1rem); a set width caps it there.
 	const containerMax = dockContainerMax(blockW, rem, appearance.transcriptMaxWidth);
@@ -2691,15 +2708,16 @@ export function DockOverlay({
 	// practice problem owns the dock: shrinking flow space could pin a nearby
 	// learner back to the bottom. Composer mode may give space back.
 	const reserveRef = useRef(0);
+	const gradientH = review ? 24 : GRADIENT_H;
 	const offer = useCallback((blockH: number) => {
-		const next = blockH + GRADIENT_H;
+		const next = blockH + gradientH;
 		if (next <= reserveRef.current + 0.5 && pendingRef.current) return;
 		// Stamp growth at the source, including child-only field resizes, so
 		// stick-to-bottom's catch-up is not mistaken for the learner leaving.
 		if (shouldStampGeometryMute(next, reserveRef.current, pendingRef.current)) geometryAtRef.current = Date.now();
 		reserveRef.current = next;
 		onReserve(next);
-	}, [onReserve]);
+	}, [onReserve, gradientH]);
 
 	// The overlay must not paint over the scroller's scrollbar (owner, scroll
 	// round 2): the scroller reserves symmetric gutters (scrollbar-gutter:
@@ -2907,8 +2925,8 @@ export function DockOverlay({
 	});
 
 	return (
-		<div className="pointer-events-none absolute inset-x-0 bottom-0" style={{ right: sbInset }}>
-			<div className="h-24 bg-gradient-to-t from-background via-background/85 to-transparent" />
+		<div className="pointer-events-none absolute inset-x-0 bottom-0" style={{ left: sbInset, right: sbInset }}>
+			<div className="bg-gradient-to-t from-background via-background/85 to-transparent" style={{ height: gradientH }} />
 			<div ref={blockRef} className="relative bg-background pb-5">
 				<div ref={dockRef} data-dock-width={adaptedW ?? undefined} className={DOCK} style={adaptedW ? { maxWidth: adaptedW } : undefined}>
 					<div ref={viewportRef} data-dock-viewport="" className="pointer-events-auto">
@@ -2924,7 +2942,7 @@ export function DockOverlay({
 					    teach-phase check waits — the same cue that collapses it. It
 					    claims dictated speech until the learner reveals the check
 					    (the dock reclaims then). Rides the check answer on submit. */}
-					{(pending || pluginQuestion) && requiresReveal && (
+					{!review && (pending || pluginQuestion) && requiresReveal && (
 						<ReadingThinkingField
 							inputRef={readingInputRef}
 							value={readingThinking}
@@ -2943,7 +2961,7 @@ export function DockOverlay({
 							claim={revealPending}
 						/>
 					)}
-					<div ref={shellRef} data-attachment-composer="" className="pointer-events-auto overflow-hidden rounded-2xl border bg-card shadow-lg">
+					<div ref={shellRef} hidden={!!review} data-attachment-composer="" className="pointer-events-auto overflow-hidden rounded-2xl border bg-card shadow-lg">
 						{preparationStatus}
 						{/* Include descendant margins (notably practice thinking's
 						    bottom margin) in the natural content measurement. */}
@@ -2952,7 +2970,7 @@ export function DockOverlay({
 							key={mode}
 							className={mode === initialModeRef.current ? "flow-root" : "flow-root dock-variant"}
 						>
-							{pluginQuestion && pluginDraft ? (
+							{review ? null : pluginQuestion && pluginDraft ? (
 								<PluginQuestionDock viewReader={customViewReader} snapshot={pluginQuestion} chatId={chatId} draft={pluginDraft} expanded={expanded} reveal={revealPending} onExpand={expandAndReveal} ready={pluginReady} available={pluginAvailable} reconciliation={reconciliation} readingRef={readingInputRef} onMicAvailable={onPluginMicAvailable} send={onPluginSend} dismiss={onPluginDismiss} prepareSubmission={onPreparePluginQuestion} />
 							) : unreadablePlugin ? (
 								<div className="px-4 py-3">

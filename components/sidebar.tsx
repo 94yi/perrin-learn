@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { ResizableSidebar } from "@/components/resizable-sidebar";
 import { MenuShell } from "@/components/menu-shell";
 import { DeleteFolderDialog, DeleteSessionDialog, folderDeleteCopy, type DeleteDialogCopy } from "@/components/delete-session-dialog";
 import type { ChatDeleteMode, ThemeMode } from "@/src/core";
@@ -289,10 +290,10 @@ export function timeAgo(iso: string, now = new Date()): string {
  *  still rides the API payload, so this is a one-line flip back if it's
  *  ever wanted. */
 function sessionMeta(chat: ChatListItem): string {
-	if (chat.compacting) return `Compacting context · ${timeAgo(chat.updatedAt)}`;
-	if (chat.pendingQuestion) return `Waiting for input · ${timeAgo(chat.updatedAt)}`;
+	if (chat.compacting) return `Compacting context (${timeAgo(chat.updatedAt)})`;
+	if (chat.pendingQuestion) return `Waiting for input (${timeAgo(chat.updatedAt)})`;
 	if ((chat.kind ?? "teach") === "practice" && chat.pendingProblem) {
-		return `Problem waiting · ${timeAgo(chat.updatedAt)}`;
+		return `Problem waiting (${timeAgo(chat.updatedAt)})`;
 	}
 	if (chat.busy) return "Working…";
 	return timeAgo(chat.updatedAt);
@@ -332,8 +333,8 @@ export function SessionRow({
 			data-testid={kbdSelected ? "session-row-kbd" : "session-row"}
 			data-session-id={chat.id}
 			className={cn(
-				"relative flex w-full items-center gap-2 pr-3 text-left hover:bg-accent",
-				compact ? SIDEBAR_COMPACT_ROW : "py-2",
+				"relative mb-1 flex w-full items-center gap-2 rounded-md pr-3 text-left transition-colors hover:bg-accent",
+				compact ? SIDEBAR_COMPACT_ROW : "min-h-14 py-3",
 				active && "bg-accent",
 				kbdSelected && !active && "bg-accent/60 ring-1 ring-inset ring-border",
 			)}
@@ -372,7 +373,7 @@ export function RenameRow({ chat, onCommit, onCancel, depth = 0, compact = false
 	return (
 		<div
 			data-testid="session-rename-row"
-			className={cn("relative flex w-full items-center bg-accent pr-3", compact ? SIDEBAR_COMPACT_ROW : "py-2")}
+			className={cn("relative mb-1 flex w-full items-center rounded-md bg-accent pr-3", compact ? SIDEBAR_COMPACT_ROW : "min-h-14 py-3")}
 			style={{ paddingLeft: sidebarRowBox(depth).paddingLeft }}
 		>
 			{/* NOTHING MOVES (owner, polish round): an idle row renders no
@@ -820,11 +821,8 @@ function SessionsSidebar() {
 	});
 
 	return (
-		<aside
-			className={cn("sidebar-motion shrink-0 overflow-hidden duration-200", open ? "w-72" : "w-0")}
-			aria-hidden={!open}
-		>
-			<div className="flex h-full w-72 flex-col border-r bg-background">
+		<ResizableSidebar open={open}>
+			<div className="flex h-full w-(--session-sidebar-width) flex-col border-r bg-background">
 				{/* LH wordmark — the owner's header; close toggle sits at the edge.
 				    Merged chrome (2026-09-17): in Electron this band is the
 				    window's drag surface and starts after the traffic lights
@@ -891,9 +889,25 @@ function SessionsSidebar() {
 						<span className="sr-only">create a new practice session</span>
 					</button>
 				</PluginSidebarActions>
+				<Link href="/materials" data-testid="materials-entry" className="mx-3 mb-4 flex min-h-9 items-center rounded-md px-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">Study materials</Link>
 
-				<div className="mx-3 mb-2 flex items-center gap-2">
-					<span className="text-xs uppercase tracking-widest text-muted-foreground/70">Sessions</span>
+				<div className="mx-3 mb-3 flex flex-col items-stretch gap-2">
+					<div className="flex min-h-6 items-center justify-between gap-2">
+						<span className="text-xs uppercase tracking-widest text-muted-foreground/70">Sessions</span>
+					{organization && (
+						<Hint label="Add folder" side="bottom">
+							<button
+								type="button"
+								aria-label="Add folder"
+								data-testid="sidebar-add-folder"
+								onClick={() => setCreatingFolder({ parentId: null })}
+								className="flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+							>
+								<FolderPlusIcon className="size-3.5" />
+							</button>
+						</Hint>
+					)}
+					</div>
 					<Hint label="Search sessions" action="sessions-search" side="bottom">
 					<span className="relative flex-1">
 						<Input
@@ -948,24 +962,12 @@ function SessionsSidebar() {
 							}}
 							placeholder="Search…"
 							aria-label="Search sessions"
-							className="h-6 rounded-sm border-border bg-background pl-6 text-xs placeholder:text-muted-foreground/60"
+							className="h-11 rounded-md border-border bg-background pl-9 text-sm placeholder:text-muted-foreground/60"
 						/>
-						<SearchIcon className="pointer-events-none absolute left-1.5 top-1/2 size-3 -translate-y-1/2 text-muted-foreground/70" />
+						<SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/70" />
 					</span>
 					</Hint>
-					{organization && (
-						<Hint label="Add folder" side="bottom">
-							<button
-								type="button"
-								aria-label="Add folder"
-								data-testid="sidebar-add-folder"
-								onClick={() => setCreatingFolder({ parentId: null })}
-								className="flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-							>
-								<FolderPlusIcon className="size-3.5" />
-							</button>
-						</Hint>
-					)}
+
 				</div>
 
 				{/* The three-way filter, HEADING THE LIST (owner round 8b,
@@ -984,7 +986,7 @@ function SessionsSidebar() {
 							data-testid={`kind-filter-${f}`}
 							onClick={() => setFilter(f)}
 							className={cn(
-								"flex-1 rounded-sm px-2 py-1 text-[11px] uppercase tracking-wider transition-colors",
+								"min-h-9 flex-1 rounded-md px-2 py-2 text-sm transition-colors",
 								kindFilter === f
 									? "bg-accent text-foreground"
 									: "text-muted-foreground hover:text-foreground",
@@ -1040,16 +1042,16 @@ function SessionsSidebar() {
 					{/* Settings entry (settings-app wave): same row language as
 					    New session — quiet, bottom-pinned, opens the centered
 					    dialog (also mod+, in the keyboard registry). */}
-					<div className="px-3 pb-3 pt-1">
+					<div className="px-3 pb-3">
 						<Hint label="Settings" action="open-settings" side="right">
 							<button
 								type="button"
 								onClick={() => openSettings()}
 								data-testid="settings-entry"
-								className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs uppercase tracking-wider text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+								className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-left font-ui text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
 							>
-								<SettingsIcon className="size-3" />
-								Settings
+								<SettingsIcon className="size-4 shrink-0" />
+								<span>Settings</span>
 							</button>
 						</Hint>
 					</div>
@@ -1181,7 +1183,7 @@ function SessionsSidebar() {
 					}}
 					onDeleted={onFolderDeleted}
 				/>
-			</aside>
+			</ResizableSidebar>
 	);
 }
 
