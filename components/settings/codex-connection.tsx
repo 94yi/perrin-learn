@@ -56,7 +56,7 @@ export function CodexConnection() {
 				</>}
 			</div>
 			<p className="text-xs leading-relaxed text-muted-foreground">Install Codex CLI v0.163.0+, sign in with ChatGPT, then choose Codex in your session or agent model settings. Selected background tasks can use it too.</p>
-			<p className="text-xs leading-relaxed text-muted-foreground">Uses your ChatGPT plan and its limits. This login is stored locally for LearnHarness. Disable pauses use; Sign out removes the connection.</p>
+			<p className="text-xs leading-relaxed text-muted-foreground">Uses your ChatGPT plan and its limits. This login is stored locally for Perrin Learn. Disable pauses use; Sign out removes the connection.</p>
 			<a href="https://developers.openai.com/codex/cli" target="_blank" rel="noreferrer" className="text-xs text-muted-foreground underline underline-offset-2">Codex setup ↗</a>
 		</>}
 		{(error || status?.error) && <p role="alert" className="text-xs text-destructive">{error ?? status?.error}</p>}

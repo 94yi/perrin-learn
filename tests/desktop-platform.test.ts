@@ -23,7 +23,7 @@ function windowOptions(platform: string, env: Record<string, string> = {}, repor
 		once() {}
 	}
 	const electron = {
-		app: { setName() {}, getPath: () => "/fixture/LearnHarness", setPath() {}, requestSingleInstanceLock: () => false, quit() {} },
+		app: { setName() {}, setAppUserModelId() {}, getPath: () => "/fixture/LearnHarness", setPath() {}, requestSingleInstanceLock: () => false, quit() {} },
 		BrowserWindow: FakeWindow,
 		nativeTheme: { shouldUseDarkColors: true, themeSource: "system", on() {} },
 		session: { defaultSession: { setPermissionRequestHandler() {}, setPermissionCheckHandler() {} } },
@@ -54,7 +54,7 @@ describe("desktop development startup", () => {
 		}
 		const electron = {
 			app: {
-				setName() {}, getPath: () => "/fixture/LearnHarness", setPath() {},
+				setName() {}, setAppUserModelId() {}, getPath: () => "/fixture/LearnHarness", setPath() {},
 				requestSingleInstanceLock: () => false, quit() {}, on() {}, once() {}, removeListener() {}, whenReady: async () => {},
 			},
 			BrowserWindow: FakeWindow,
@@ -111,7 +111,7 @@ describe("desktop appearance boot and IPC", () => {
 		const context = {
 			require: (id: string) => {
 				if (id === "electron") return {
-					app: { setName() {}, getPath: () => "/fixture/shell", setPath() {}, requestSingleInstanceLock: () => false,
+					app: { setName() {}, setAppUserModelId() {}, getPath: () => "/fixture/shell", setPath() {}, requestSingleInstanceLock: () => false,
 						quit() {}, on() {}, once() {}, removeListener() {}, whenReady: async () => {} },
 					BrowserWindow: FakeWindow, nativeTheme,
 					Menu: { buildFromTemplate() {}, setApplicationMenu() {} },
@@ -265,6 +265,26 @@ describe("desktop packaging policy", () => {
 	const yaml = require("js-yaml") as { load(source: string): Record<string, any> };
 	const config = yaml.load(readFileSync(new URL("../electron-builder.yml", import.meta.url), "utf8"));
 
+	it("selects the independent Windows identity before locking the profile", () => {
+		let name = "", modelId = "", locked = false;
+		const app = {
+			setName(value: string) { assert.equal(locked, false); name = value; },
+			setAppUserModelId(value: string) { assert.equal(locked, false); modelId = value; },
+			getPath(key: string) { assert.equal(key, "userData"); return resolve("/fixture/roaming", name); },
+			requestSingleInstanceLock() { locked = true; return false; }, quit() {},
+		};
+		const context = { require: (id: string) => id === "electron" ? { app } : mainRequire(id),
+			process: { platform: "win32", argv: [], env: {}, on() {} }, __dirname: dirname(mainFile) };
+		runInNewContext(mainSource, context);
+		assert.equal(locked, true);
+		assert.equal(name, "Perrin Learn");
+		assert.equal(name, config.productName);
+		assert.equal(modelId, "io.github.94yi.perrinlearn");
+		assert.equal(modelId, config.appId);
+		assert.equal(runInNewContext("AUTH_FILE()", context), resolve("/fixture/roaming/Perrin Learn/auth.json"));
+		assert.equal(runInNewContext("DATA_DIR()", context), resolve("/fixture/roaming/Perrin Learn/data"));
+	});
+
 	it("configuration is accepted by the INSTALLED electron-builder schema", async () => {
 		const { validateConfiguration } = require("app-builder-lib/out/util/config/config.js");
 		await validateConfiguration(config, { isEnabled: false });
@@ -286,10 +306,10 @@ describe("desktop packaging policy", () => {
 
 	it("deb has public maintainer metadata and a matching desktop identity", () => {
 		const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-		assert.equal(pkg.author.name, "Amos Blomqvist");
-		assert.equal(pkg.author.email, "255718537+amosblomqvist@users.noreply.github.com");
-		assert.equal(pkg.homepage, "https://github.com/amosblomqvist/learnharness");
-		assert.equal(pkg.desktopName, "learnharness.desktop");
+		assert.equal(pkg.author.name, "94yi");
+		assert.equal(pkg.author.email, "94yi@users.noreply.github.com");
+		assert.equal(pkg.homepage, "https://github.com/94yi/perrin-learn");
+		assert.equal(pkg.desktopName, "perrin-learn.desktop");
 	});
 });
 

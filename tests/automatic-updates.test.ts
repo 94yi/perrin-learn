@@ -75,7 +75,7 @@ function fixture({ packaged = true, updaterMissing = false } = {}) {
 	const app = Object.assign(new EventEmitter(), {
 		isPackaged: packaged,
 		name: "LearnHarness",
-		setName() {},
+		setName() {}, setAppUserModelId() {},
 		getPath: () => userData,
 		setPath: (_: string, value: string) => { userData = value; },
 		requestSingleInstanceLock: () => false,

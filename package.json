@@ -1,13 +1,14 @@
 {
-	"name": "learnharness",
+	"productName": "Perrin Learn",
+	"name": "perrin-learn",
 	"version": "0.7.0",
 	"license": "AGPL-3.0-only",
 	"author": {
-		"name": "Amos Blomqvist",
-		"email": "255718537+amosblomqvist@users.noreply.github.com"
+		"name": "94yi",
+		"email": "94yi@users.noreply.github.com"
 	},
-	"homepage": "https://github.com/amosblomqvist/learnharness",
-	"desktopName": "learnharness.desktop",
+	"homepage": "https://github.com/94yi/perrin-learn",
+	"desktopName": "perrin-learn.desktop",
 	"description": "An agent harness for learning: adaptive teaching, practice, and a persistent knowledge graph.",
 	"type": "module",
 	"private": true,
@@ -24,7 +25,7 @@
 		"plugins:build-core": "node scripts/build-core-plugins.mjs",
 		"desktop:dev": "concurrently -k \"npm run dev\" \"LH_DEV_URL=http://localhost:3000 electron .\"",
 		"dev:fresh": "bash scripts/dev-fresh.sh",
-		"desktop:dist": "rm -rf dist .next/standalone && npm run build && node scripts/smoke-provider-runtime.mjs && node scripts/build-server.mjs && node scripts/smoke-server.mjs && DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer} APPLE_KEYCHAIN_PROFILE=LH_NOTARY APPLE_TEAM_ID=JS6XN22HY6 electron-builder --mac --arm64"
+		"desktop:dist": "rm -rf dist .next/standalone && npm run build && node scripts/smoke-provider-runtime.mjs && node scripts/build-server.mjs && node scripts/smoke-server.mjs && DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer} electron-builder --mac --arm64 --publish never"
 	},
 	"dependencies": {
 		"@earendil-works/pi-agent-core": "1.5.2",
@@ -103,5 +104,15 @@
 		"tailwindcss": "^4.3.3",
 		"tsx": "^4.19.0",
 		"typescript": "^5.6.0"
+	},
+	"contributors": [
+		{
+			"name": "Amos Blomqvist",
+			"email": "255718537+amosblomqvist@users.noreply.github.com"
+		}
+	],
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/94yi/perrin-learn.git"
 	}
 }
