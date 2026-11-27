@@ -91,6 +91,10 @@ Repository Actions secrets:
 
 The workflow maps the certificate to `CSC_LINK`/`CSC_KEY_PASSWORD`; signing credentials reach packaging only, not the Next build. The built-in `GITHUB_TOKEN` supplies scoped `GH_TOKEN`; no separate release token is needed. Never commit keys, certificates, passwords, or environment-secret files.
 
+## Windows-only patch releases
+
+On main pushes, the Windows CI job runs the NSIS installer under a fresh runner account. It starts the installed executable outside the checkout, opens Settings, and renders a highlighted code block with the installed Electron runtime. The `verified-windows-x64` artifact contains that installer and its two update files. For a Windows-only patch, publish those three files together from the same commit under its package version. Leave the previous release intact.
+
 ## Release runbook
 
 1. Agree scope/version and complete relevant gates and human functional acceptance. Use manual dispatch if rehearsal installers are useful; unsigned rehearsal does not prove macOS signing.

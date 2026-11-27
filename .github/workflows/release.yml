@@ -206,6 +206,9 @@ jobs:
               xvfb-run -a node scripts/smoke-demo-runtime.mjs --standalone dist/linux-unpacked/resources/server/standalone --runtime dist/linux-unpacked/perrin-learn --browser
               ;;
           esac
+      - name: Verify clean Windows install
+        if: runner.os == 'Windows'
+        run: node scripts/smoke-installed-windows.mjs
       - name: Save installers and update metadata
         uses: actions/upload-artifact@v7
         with:

@@ -71,3 +71,20 @@ jobs:
       - run: node scripts/smoke-plan-labels.mjs
       - run: node scripts/build-server.mjs
       - run: node scripts/smoke-server.mjs --electron
+      - name: Build Windows installer
+        if: runner.os == 'Windows' && github.event_name != 'pull_request'
+        run: npx electron-builder --win nsis --x64 --publish never
+      - name: Verify clean Windows install
+        if: runner.os == 'Windows' && github.event_name != 'pull_request'
+        run: node scripts/smoke-installed-windows.mjs
+      - name: Save verified Windows installer and update files
+        if: runner.os == 'Windows' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: verified-windows-x64
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            dist/*-x64-setup.exe
+            dist/*-x64-setup.exe.blockmap
+            dist/latest.yml

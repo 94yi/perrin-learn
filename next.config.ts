@@ -77,6 +77,8 @@ const nextConfig: NextConfig = {
 			// The standalone trace omitted this entire runtime-imported directory
 			// in 0.3.0, so importing puppeteer-core failed before browser startup.
 			"node_modules/@puppeteer/browsers/lib/browser-data/**/*.js",
+			// Shiki is a direct runtime dependency. Its external server import must
+			// still resolve after NSIS relocates the payload outside the checkout.
 			"node_modules/shiki/**/*",
 			"node_modules/@shikijs/**/*",
 			"node_modules/pdfjs-dist/legacy/**/*",
