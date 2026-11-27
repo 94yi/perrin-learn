@@ -37,7 +37,7 @@ for (const dir of entries) {
 const app = spawn(exe, ["--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1"], {
 	cwd: install, env, stdio: "ignore",
 });
-let browser;
+let browser, page;
 try {
 	const portFile = path.join(profile, "DevToolsActivePort");
 	const deadline = Date.now() + 60000;
@@ -45,14 +45,22 @@ try {
 	const [port, endpoint] = fs.readFileSync(portFile, "utf8").trim().split(/\r?\n/);
 	browser = await puppeteer.connect({ browserWSEndpoint: "ws://127.0.0.1:" + port + endpoint, defaultViewport: null });
 	const target = await browser.waitForTarget(t => t.type() === "page" && /^http:\/\/127\.0\.0\.1:\d+/.test(t.url()), { timeout: 60000 });
-	const page = await target.page();
+	page = await target.page();
+	await page.bringToFront();
+	await page.goto(new URL("/", page.url()).href, { waitUntil: "networkidle2" });
 	await page.waitForSelector('[role="textbox"][aria-placeholder="What do you want to learn?"]', { timeout: 60000 });
 	assert.equal(await page.title(), pkg.productName);
 	const statuses = await page.evaluate(async () => Promise.all(["/", "/settings"].map(async p => (await fetch(p)).status)));
 	assert.deepEqual(statuses, [200, 200]);
-	await page.keyboard.down("Control"); await page.keyboard.press(","); await page.keyboard.up("Control");
+	if (await page.$('[aria-label="Open sidebar"][aria-hidden="false"]')) {
+		await page.locator('[aria-label="Open sidebar"][aria-hidden="false"]').click();
+	}
+	await page.locator('aside[aria-hidden="false"] [data-testid="settings-entry"]').click();
 	await page.waitForSelector('[data-testid="settings-dialog"]', { visible: true });
 	console.log("Fresh NSIS install passed: installed home and Settings, HTTP 200, coloured TypeScript tokens.");
+} catch (error) {
+	if (page) console.error("Fresh window:", await page.title(), (await page.evaluate(() => document.body.innerText)).slice(0, 1200));
+	throw error;
 } finally {
 	if (browser) await browser.close().catch(() => {});
 	if (app.exitCode === null) app.kill();
