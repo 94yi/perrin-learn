@@ -25,7 +25,7 @@ provider status and keyboard hints. This is a UI-copy convention, not a rewrite
 of lesson text, formulas or source notes.
 
 The native overlay stops before the header's 1px bottom border; otherwise it
-paints over the right-hand end of the separator. Windows/Linux app status and
-actions keep a 24px gap before the native control area, including the floating
-home actions. This leaves application controls and window controls in distinct
-groups without changing colors.
+paints over the right-hand end of the separator. On Windows, the homepage's
+36px action row is centered against the native caption buttons; the homepage
+and session header leave 16px before the native hit area. Linux keeps its
+24px gap. The OS still owns minimize, maximize/restore and close.

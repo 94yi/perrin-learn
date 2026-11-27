@@ -657,12 +657,21 @@ body {
 	max-width: max(0px, calc(100% - 5.5rem - var(--lh-wco-right, 0px)));
 }
 
-/* Separate application status/actions from native window controls. */
-.lh-electron:is([data-lh-platform="win32"], [data-lh-platform="linux"]) .lh-wco-gutter {
- padding-right: calc(1.5rem + var(--lh-wco-right, 0px));
+/* Windows: use the caption buttons' real centerline and leave one 16px
+   space before their hit area. Keep the native controls and snap menu. */
+.lh-electron[data-lh-platform="win32"] .lh-wco-gutter {
+	padding-right: calc(1rem + var(--lh-wco-right, 0px));
 }
-.lh-electron:is([data-lh-platform="win32"], [data-lh-platform="linux"]) .lh-wco-floating {
- right: calc(1.5rem + var(--lh-wco-right, 0px));
+.lh-electron[data-lh-platform="win32"] .lh-wco-floating {
+	top: max(0px, calc((env(titlebar-area-height, 60px) - 36px) / 2));
+	right: calc(1rem + var(--lh-wco-right, 0px));
+	max-width: max(0px, calc(100% - 6rem - var(--lh-wco-right, 0px)));
+}
+.lh-electron[data-lh-platform="linux"] .lh-wco-gutter {
+	padding-right: calc(1.5rem + var(--lh-wco-right, 0px));
+}
+.lh-electron[data-lh-platform="linux"] .lh-wco-floating {
+	right: calc(1.5rem + var(--lh-wco-right, 0px));
 }
 
 /* A closed graph rail starts below the floating toggle/native lights band.

@@ -52,7 +52,7 @@ try {
  const value=parseFloat(getComputedStyle(document.querySelector('header')).paddingRight);
  root.classList.remove('lh-electron');delete root.dataset.lhPlatform;root.style.removeProperty('--lh-wco-right');return value;
 });
- assert.equal(nativeGutter,162);
+ assert.equal(nativeGutter,154);
 	if (shots) await page.screenshot({ path: path.join(shots, "perrin-session-desktop.png") });
 	await page.click("button[data-plugin-chrome-title]");
 	await page.waitForSelector('input[aria-label="Session title"]');
