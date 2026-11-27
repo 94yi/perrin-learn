@@ -46,7 +46,7 @@ try {
 	browser = await puppeteer.connect({ browserWSEndpoint: "ws://127.0.0.1:" + port + endpoint, defaultViewport: null });
 	const target = await browser.waitForTarget(t => t.type() === "page" && /^http:\/\/127\.0\.0\.1:\d+/.test(t.url()), { timeout: 60000 });
 	const page = await target.page();
-	await page.waitForSelector('textarea[placeholder="What do you want to learn?"], [placeholder="What do you want to learn?"]', { timeout: 60000 });
+	await page.waitForSelector('[role="textbox"][aria-placeholder="What do you want to learn?"]', { timeout: 60000 });
 	assert.equal(await page.title(), pkg.productName);
 	const statuses = await page.evaluate(async () => Promise.all(["/", "/settings"].map(async p => (await fetch(p)).status)));
 	assert.deepEqual(statuses, [200, 200]);
